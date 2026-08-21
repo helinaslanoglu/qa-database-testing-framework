@@ -1,0 +1,40 @@
+{
+  "name": "qa-database-testing-framework",
+  "version": "1.0.0",
+  "description": "Portfolio-grade QA/SDET database testing framework using TypeScript, Playwright Test, and SQLite",
+  "main": "index.js",
+  "scripts": {
+    "test": "playwright test",
+    "test:db": "playwright test tests/database",
+    "test:db:connection": "playwright test tests/database/connection.spec.ts",
+    "test:db:users": "playwright test tests/database/users.spec.ts",
+    "test:db:negative": "playwright test tests/database/negative.spec.ts",
+    "test:api-db": "playwright test tests/api-db/user-api-db.spec.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . --ext .ts"
+  },
+  "keywords": [
+    "qa",
+    "sdet",
+    "database-testing",
+    "sqlite",
+    "playwright",
+    "typescript"
+  ],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "@playwright/test": "^1.48.2",
+    "@types/better-sqlite3": "^7.6.11",
+    "@types/node": "^20.17.1",
+    "@typescript-eslint/eslint-plugin": "^7.18.0",
+    "@typescript-eslint/parser": "^7.18.0",
+    "dotenv": "^16.4.5",
+    "eslint": "^8.57.1",
+    "eslint-plugin-playwright": "^1.6.2",
+    "typescript": "^5.6.3"
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.3.0"
+  }
+}
