@@ -1,164 +1,151 @@
-# 🗄️ qa-database-testing-framework (Phase 3)
+# 🗄️ qa-database-testing-framework (Phase 4 — SDET Portfolio Showcase)
 
-> **Production-Like Database Quality Engineering & SDET Testing Framework**  
-> Built with **TypeScript (`strict: true`)**, **Playwright Test**, **SQLite (`better-sqlite3`)**, **Docker**, **GitHub Actions CI/CD**, and enterprise-grade quality architecture.
+> **Enterprise-Grade Production-Style Database Quality Engineering Framework**  
+> Built with **TypeScript (`strict: true`)**, **Playwright Test**, **SQLite (`better-sqlite3`)**, **Docker**, **GitHub Actions CI/CD**, and modern SDET architectural patterns.
 
 ---
 
-## 🎯 Project Overview & SDET Architecture
+## 🎯 Project Overview & Purpose
 
-The `qa-database-testing-framework` is a portfolio-grade Database Quality Engineering framework designed for senior QA Automation / SDET review. It provides end-to-end coverage across database client abstractions, atomic transactions, foreign key integrity, advanced SQL aggregations/JOINs, parameterization security, query SLA timing, containerized execution, runtime schema validation, database health checks, and CI/CD quality gates.
+The `qa-database-testing-framework` is a portfolio-ready Database Quality Engineering framework designed for senior SDET and QA Automation Engineering review. It provides end-to-end coverage across database client abstractions, atomic transactions, foreign key integrity, advanced SQL aggregations/JOINs, parameterization security, query SLA timing, containerized execution, runtime schema validation, database health readiness, structured secret-safe logging, and CI/CD quality gates.
+
+---
+
+## 🏛️ System Architecture & Layered System Flow
 
 ```mermaid
 graph TD
-    A[GitHub Actions CI/CD Pipeline] -->|8 Sequential Quality Gates| B[Container / Local Runner]
-    B -->|Docker / Docker Compose| C[Playwright Test Runner]
-    C -->|Dynamic Workers & Config| D[src/config/env.config.ts]
-    C -->|Provisions Per-Test DB| E[src/fixtures/test.fixture.ts]
-    E -->|Loads Schema DDL & Version| F[config/schema.sql - version 1.0.0]
-    C -->|Executes Health & Schema Audits| G[src/utils/db-health.ts & schema-validator.ts]
-    C -->|Consumes Data Factories| H[src/data/user.factory.ts & post.factory.ts]
-    C -->|Uses Assertions & Helpers| I[src/utils/db-assertions.ts, transaction-helper.ts, query-timer.ts, sql-safety.ts]
-    E -->|Executes Parameterized Queries| J[(Isolated SQLite Instance)]
+    A[Test Suites / Specs] -->|1. Consumes Fixtures & Builders| B[src/fixtures/test.fixture.ts]
+    B -->|2. Provisions Isolated DB Path| C[src/clients/database/SqliteDatabaseClient.ts]
+    C -->|3. Implements Interface| D[src/clients/database/DatabaseClient.ts Contract]
+    C -->|4. Applies DDL Schema & Version| E[config/schema.sql - version 1.0.0]
+    A -->|5. Asserts State via Domain Helpers| F[src/utils/db-assertions.ts]
+    A -->|6. Audits Health & Observability| G[src/utils/db-health.ts & db-observability.ts]
+    A -->|7. Measures Execution Duration| H[src/utils/query-timer.ts]
+    C -->|8. Executes Parameterized SQL| I[(Isolated SQLite DB Instance)]
 ```
 
+### Layered Responsibilities
+1. **Tests Layer (`tests/`)**: Contains business-level spec assertions tagged with `@smoke`, `@crud`, `@constraint`, `@transaction`, `@join`, `@aggregation`, `@security`, `@performance`, `@integration`, `@health`, and `@schema`.
+2. **Fixtures Layer (`src/fixtures/`)**: Dynamically provisions a clean, isolated SQLite database file per test execution and handles automatic teardown and file unlinking.
+3. **Domain Helpers & Assertions Layer (`src/utils/`)**: Encapsulates database assertions (`assertUserExists`, `assertForeignKeyExists`), schema validators (`schema-validator.ts`), health checks (`db-health.ts`), query timing (`query-timer.ts`), and structured secret-safe logging (`logger.ts`).
+4. **Client Abstraction Layer (`src/clients/database/`)**: Exposes the `DatabaseClient` contract hiding raw driver specifics from test specs.
+5. **Driver Layer (`better-sqlite3`)**: Synchronous native C++ binding delivering fast, deterministic database queries.
+
 ---
 
-## 📂 Project Directory Structure
+## 📐 Engineering Decisions
+
+| # | Engineering Decision | Rationale & Justification |
+|---|:---|:---|
+| **1** | **Why SQLite?** | Provides a zero-dependency, ultra-fast, self-contained database engine allowing deterministic per-test database creation and teardown in milliseconds without external server overhead. |
+| **2** | **Why better-sqlite3?** | Delivers synchronous native C++ execution, eliminating async race conditions during database setup while offering superior performance compared to asynchronous SQLite drivers. |
+| **3** | **Why Playwright Test?** | Serves as a modern, unified runner providing built-in fixture management, parallel execution control, HTML/JUnit reporting, and first-class TypeScript support. |
+| **4** | **Why No ORM?** | Framework purpose is to test actual SQL logic, foreign key integrity, constraints, transactions, and parameterization safety. ORMs hide raw database behavior behind high-level abstractions. |
+| **5** | **Why DatabaseClient Abstraction?** | Decouples tests from driver-specific APIs. Prevents spreading raw driver code across test files and enables swapping database implementations seamlessly if required. |
+| **6** | **Why Per-Test Database Isolation?** | Dynamically provisioning a unique SQLite file per test (`test_{id}_{title}.db`) guarantees zero cross-test state leakage and eliminates flakiness without shared mutable state. |
+| **7** | **Why Explicit Transaction Testing?** | Validates backend ACID compliance, atomic multi-table commits (`users` + `posts`), constraint failure rollbacks, and programmatic rollbacks without partial database state persistence. |
+| **8** | **Why Parameterized Queries?** | Prevents SQL injection vulnerabilities and ensures inputs are treated strictly as data literals rather than executable SQL code. |
+| **9** | **Why Runtime Schema Metadata Validation?** | Inspects live database structure via SQLite PRAGMAs (`PRAGMA table_info`, `PRAGMA foreign_key_list`) and `schema_version` tracking rather than relying on raw text file comparisons. |
+| **10** | **Why Docker?** | Reproduces a clean, containerized Node.js LTS test execution environment across developer workstations and CI runners without environment drift. |
+| **11** | **Why CI Smoke Gate?** | Executes critical health and connectivity checks first to fail fast on environment or schema regressions before running the full regression suite. |
+| **12** | **Why Worker Concurrency Strategy?** | Per-test isolated database files eliminate `SQLITE_BUSY` file locking conflicts, allowing dynamic worker scaling via `TEST_WORKERS` environment configuration. |
+| **13** | **Why Query SLA is Not a Load Test?** | `DB_QUERY_SLA_MS` measures query execution timing as a lightweight regression guard against unexpected query slowdowns, not as a heavy production load benchmark. |
+
+---
+
+## 🔺 Test Pyramid & Execution Matrix
 
 ```
-qa-database-testing-framework/
-├── .github/
-│   └── workflows/
-│       └── database-tests.yml      # 8-Gate GitHub Actions CI/CD Pipeline
-├── config/
-│   └── schema.sql                  # DDL schema (users, posts, schema_version = 1.0.0)
-├── src/
-│   ├── clients/
-│   │   └── database/
-│   │       ├── DatabaseClient.ts       # Database client contract interface
-│   │       └── SqliteDatabaseClient.ts # better-sqlite3 driver wrapper implementation
-│   ├── config/
-│   │   └── env.config.ts           # Centralized environment & SLA configuration
-│   ├── data/
-│   │   ├── post.factory.ts         # Post relational test data builder factory
-│   │   └── user.factory.ts         # User test data builder factory
-│   ├── fixtures/
-│   │   └── test.fixture.ts         # Isolated per-test database fixture
-│   ├── models/
-│   │   ├── database.model.ts       # Generic query parameter & result types
-│   │   ├── post.model.ts           # Strictly typed Post record interfaces
-│   │   └── user.model.ts           # Strictly typed User record interfaces
-│   └── utils/
-│       ├── db-assertions.ts        # Domain-specific database assertion helpers
-│       ├── db-health.ts            # Database health & readiness check utility
-│       ├── db-helpers.ts           # Schema introspection & cleanup helpers
-│       ├── query-timer.ts          # Performance SLA query duration timer
-│       ├── schema-validator.ts     # PRAGMA runtime schema metadata validator
-│       ├── sql-safety.ts           # SQL injection parameterization safety checker
-│       └── transaction-helper.ts   # Transaction execution & rollback wrapper
-├── tests/
-│   ├── api-db/
-│   │   └── user-api-db.spec.ts     # API -> DB lifecycle validation (@smoke @integration)
-│   └── database/
-│       ├── aggregation.spec.ts     # Filtering, sorting, pagination, COUNT (@aggregation)
-│       ├── connection.spec.ts      # DB connection & schema sanity tests (@connection)
-│       ├── constraints.spec.ts     # FK, UNIQUE, NOT NULL, CASCADE tests (@constraint)
-│       ├── health.spec.ts          # Database health & readiness checks (@smoke @health)
-│       ├── joins.spec.ts           # INNER, LEFT, multi-table queries (@join)
-│       ├── negative.spec.ts        # Constraint failure & SQLite semantics (@negative)
-│       ├── performance.spec.ts     # Query duration measurement SLA tests (@performance)
-│       ├── schema.spec.ts          # Runtime schema metadata & versioning (@smoke @schema)
-│       ├── secret-hygiene.spec.ts  # Automated credential leak scanner (@security)
-│       ├── sql-safety.spec.ts      # SQL injection safety tests (@security)
-│       ├── transactions.spec.ts    # Commit, rollback & atomic transaction tests (@transaction)
-│       └── users.spec.ts           # User CRUD operation tests (@crud)
-├── .dockerignore                   # Docker build ignore rules
-├── .env.example                    # Environment variable configuration template
-├── .eslintrc.json                  # Strict ESLint configuration
-├── .gitignore                      # Git ignore rules for DB artifacts and secrets
-├── docker-compose.yml              # Container service orchestration
-├── Dockerfile                      # Node.js LTS test runner container build
-├── package.json                    # Project scripts and dependencies
-├── playwright.config.ts            # Playwright Test runner configuration
-├── README.md                       # Architectural documentation
-└── tsconfig.json                   # Strict TypeScript compiler options
+       / \
+      /   \     API -> DB Integration (@integration)
+     /-----\
+    /       \    Security, Performance & Transactions (@security, @performance, @transaction)
+   /---------\
+  /           \   Relational & Aggregations (@join, @aggregation, @constraint, @crud)
+ /-------------\
+/               \  Smoke, Health & Schema Integrity (@smoke, @health, @schema, @connection)
+-----------------
 ```
 
----
+### Execution Command Matrix
 
-## ⚡ Key SDET Features (Phase 3 Enhancements)
-
-### 1. Docker & Containerized Test Runner
-- **Deterministic Build**: [Dockerfile](file:///Users/apple/qa-data-proj/qa-database-testing-framework/Dockerfile) builds Node.js 20 LTS environment with native compilation toolchains for `better-sqlite3`.
-- **Orchestration**: [docker-compose.yml](file:///Users/apple/qa-data-proj/qa-database-testing-framework/docker-compose.yml) orchestrates containerized test execution with mounted report volumes.
-- **Security**: Runs as non-root user (`USER node`).
-
-### 2. Database Health & Readiness Checks (`src/utils/db-health.ts`)
-- Evaluates database health before executing test suites (`checkDatabaseHealth`):
-  1. Connection open verification.
-  2. `SELECT 1` execution test.
-  3. `PRAGMA foreign_keys` enforcement status.
-  4. Required schema table existence (`users`, `posts`, `schema_version`).
-- Evaluated via `@smoke @health` test suite.
-
-### 3. Runtime Schema Metadata Validation & Versioning (`src/utils/schema-validator.ts`)
-- Inspects live database metadata using SQLite PRAGMA APIs rather than text file comparisons:
-  - `PRAGMA table_info` column types, primary key flags, NOT NULL constraints.
-  - `PRAGMA foreign_key_list` ON DELETE CASCADE rules.
-  - `schema_version` table version matching `'1.0.0'`.
-- Evaluated via `@smoke @schema` test suite.
-
-### 4. 8-Gate CI/CD Quality Pipeline (`.github/workflows/database-tests.yml`)
-- **Gate 1**: Clean dependency installation (`npm ci`).
-- **Gate 2**: TypeScript strict type check (`npm run typecheck`).
-- **Gate 3**: ESLint quality audit (`npm run lint`).
-- **Gate 4**: Database health & schema validation (`npm run test:db:health`, `npm run test:db:schema`).
-- **Gate 5**: Fast smoke regression suite (`npm run test:db:smoke`).
-- **Gate 6**: Full database regression suite (`npm run test:db:regression`).
-- **Gate 7**: API ➔ Database integration validation (`npm run test:api-db`).
-- **Gate 8**: Playwright report & trace artifact uploading.
-
-### 5. Automated Secret Hygiene Scanner (`tests/database/secret-hygiene.spec.ts`)
-- Scans source code and environment templates to ensure `.env` is git-ignored, no hardcoded API keys/passwords exist, and `.env.example` contains safe placeholders only.
+| Test Category | Command | Target Specs & Tags | Execution Time |
+|:---|:---|:---|:---|
+| **Type Check** | `npm run typecheck` | Strict TypeScript compilation (`strict: true`) | ~1s |
+| **Lint Audit** | `npm run lint` | ESLint rules for TypeScript & Playwright | ~1s |
+| **Smoke Suite** | `npm run test:db:smoke` | `@smoke` (`@health`, `@schema`, `@integration`) | ~400ms |
+| **Database Health** | `npm run test:db:health` | `health.spec.ts` (`@health`) | ~400ms |
+| **Runtime Schema** | `npm run test:db:schema` | `schema.spec.ts` (`@schema`) | ~350ms |
+| **Connection & DDL** | `npm run test:db:connection` | `connection.spec.ts` (`@connection`) | ~320ms |
+| **User CRUD** | `npm run test:db:users` | `users.spec.ts` (`@crud`) | ~330ms |
+| **Negative Tests** | `npm run test:db:negative` | `negative.spec.ts` (`@negative`) | ~340ms |
+| **Constraints & FK** | `npm run test:db:constraints` | `constraints.spec.ts` (`@constraint`) | ~360ms |
+| **Transactions & Rollback** | `npm run test:db:transactions` | `transactions.spec.ts` (`@transaction`) | ~350ms |
+| **Relational JOINs** | `npm run test:db:joins` | `joins.spec.ts` (`@join`) | ~420ms |
+| **Aggregations & Pages** | `npm run test:db:aggregation` | `aggregation.spec.ts` (`@aggregation`) | ~530ms |
+| **Security & Secrets** | `npm run test:db:security` | `sql-safety.spec.ts` & `secret-hygiene.spec.ts` (`@security`) | ~400ms |
+| **Query SLA Timing** | `npm run test:db:performance` | `performance.spec.ts` (`@performance`) | ~330ms |
+| **API-DB Integration** | `npm run test:api-db` | `user-api-db.spec.ts` (`@integration`) | ~360ms |
+| **Full Regression** | `npm run test:db:regression` | Non-smoke regression suite | ~720ms |
+| **Full Suite** | **`npm run test`** | **Complete Playwright Test Suite (56+ Tests)** | **~850ms** |
+| **Docker Execution** | `npm run docker:test` | Containerized Playwright suite in Docker Compose | ~2s |
 
 ---
 
-## ⚡ Parallel Execution Strategy & Engineering Decision
+## 🔍 Database Observability & Secret Safety
 
-- **Architecture**: The framework dynamically provisions an isolated SQLite database file per test (`test_{id}_{title}.db`) inside `src/fixtures/test.fixture.ts`.
-- **Parallel Safety**: Because every test operates on its own dedicated database file with independent schema initialization and teardown unlinking, cross-test state contamination and SQLite file locking (`SQLITE_BUSY`) are eliminated.
-- **Worker Configuration**: Worker count is configurable via `TEST_WORKERS` environment variable (defaults to `1` for deterministic local execution or scales to multi-core parallelism when configured).
+- **Structured Logging (`src/utils/logger.ts`)**: `dbLogger` produces secret-safe structured output tracking operation type, table name, duration, and affected rows:
+  ```text
+  [DB] INSERT users | 2.15ms | rows=1
+  [DB] SELECT users | 1.05ms | rows=1
+  [DB] TRANSACTION COMMIT | 3.42ms
+  ```
+- **Diagnostics Inspection (`src/utils/db-observability.ts`)**: Returns connection status, SQLite version, schema version (`'1.0.0'`), `PRAGMA foreign_keys` status, table lists, and row count matrices.
+- **Automated Secret Scanner (`tests/database/secret-hygiene.spec.ts`)**: Scans source files and configuration templates ensuring `.env` files are git-ignored and no tokens or credentials are committed.
 
 ---
 
-## 🚀 Execution Command Matrix
+## ⚙️ CI/CD Quality Pipeline (.github/workflows/database-tests.yml)
 
-| Command | Purpose | Playwright Tag |
-| :--- | :--- | :--- |
-| `npm run typecheck` | Validates TypeScript types (`strict: true`) | - |
-| `npm run lint` | Runs ESLint for TypeScript & Playwright | - |
-| `npm run test` | Runs the entire test suite | All |
-| `npm run test:db:health` | Runs database health & readiness checks | `@health` |
-| `npm run test:db:schema` | Runs runtime schema metadata & versioning tests | `@schema` |
-| `npm run test:db:smoke` | Runs fast smoke test suite | `@smoke` |
-| `npm run test:db:regression` | Runs full regression test suite | Non-smoke specs |
-| `npm run test:db:connection` | Runs database connection specs | `@connection` |
-| `npm run test:db:users` | Runs User CRUD specs | `@crud` |
-| `npm run test:db:negative` | Runs negative constraint & SQLite semantic tests | `@negative` |
-| `npm run test:db:constraints` | Runs Foreign Key & integrity constraint tests | `@constraint` |
-| `npm run test:db:transactions` | Runs transaction commit & rollback tests | `@transaction` |
-| `npm run test:db:joins` | Runs relational JOIN specs | `@join` |
-| `npm run test:db:aggregation` | Runs filtering, sorting & pagination specs | `@aggregation` |
-| `npm run test:db:security` | Runs parameterization & secret hygiene tests | `@security` |
-| `npm run test:db:performance` | Runs query duration performance SLA tests | `@performance` |
-| `npm run test:api-db` | Runs API-to-database integration tests | `@integration` |
-| `npm run docker:test` | Runs test suite inside Docker Compose container | Containerized |
+The framework enforces 8 sequential quality gates on every push and pull request:
+1. **Gate 1**: Clean dependency installation (`npm ci`).
+2. **Gate 2**: TypeScript strict type compilation check (`npm run typecheck`).
+3. **Gate 3**: ESLint static code analysis (`npm run lint`).
+4. **Gate 4**: Database health & schema version validation (`npm run test:db:health`, `npm run test:db:schema`).
+5. **Gate 5**: Fast smoke regression suite (`npm run test:db:smoke`).
+6. **Gate 6**: Full database regression suite (`npm run test:db:regression`).
+7. **Gate 7**: API ➔ Database end-to-end integration suite (`npm run test:api-db`).
+8. **Gate 8**: Report & trace artifact upload (`actions/upload-artifact@v4`).
+
+---
+
+## 🚀 Environment Setup & Local / Docker Execution
+
+### Local Prerequisites & Execution
+```bash
+# 1. Install dependencies
+npm ci
+
+# 2. Copy environment file template
+cp .env.example .env
+
+# 3. Run full static analysis and test suite
+npm run typecheck
+npm run lint
+npm run test
+```
+
+### Containerized Execution via Docker
+```bash
+# Run full containerized test suite inside Docker Compose
+npm run docker:test
+```
 
 ---
 
 ## 💡 Engineering Trade-Offs & SQLite Limitations
 
-1. **SQLite vs Client-Server RDBMS**: SQLite is used for fast, deterministic, self-contained local SDET framework validation without requiring heavyweight database server infrastructure.
-2. **Type Affinity**: SQLite converts numeric strings in integer columns. Tests explicitly document and assert this behavior.
-3. **Foreign Keys**: `PRAGMA foreign_keys = ON;` is enforced on every connection setup.
+1. **SQLite vs Client-Server RDBMS**: SQLite is selected for fast, self-contained, deterministic SDET testing without external database server overhead.
+2. **Type Affinity**: SQLite converts numeric strings in integer columns automatically. Tests document and assert this behavior cleanly.
+3. **Foreign Keys**: `PRAGMA foreign_keys = ON;` is explicitly enabled on every connection initialization.

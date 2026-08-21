@@ -1,5 +1,14 @@
-import { defineConfig } from '@playwright/test';
+import { defineConfig, ReporterDescription } from '@playwright/test';
 import { config } from './src/config/env.config.js';
+
+const reporters: ReporterDescription[] = [
+  ['list'],
+  ['html', { open: 'never' }],
+];
+
+if (config.isCi) {
+  reporters.push(['junit', { outputFile: 'test-results/junit.xml' }]);
+}
 
 export default defineConfig({
   testDir: './tests',
@@ -11,10 +20,7 @@ export default defineConfig({
   workers: config.workers,
   forbidOnly: config.isCi,
   retries: config.isCi ? 2 : 0,
-  reporter: [
-    ['list'],
-    ['html', { open: 'never' }],
-  ],
+  reporter: reporters,
   use: {
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',

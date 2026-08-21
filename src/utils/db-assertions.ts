@@ -7,14 +7,14 @@ import { countRows } from './db-helpers.js';
 export function assertUserExists(db: DatabaseClient, userId: number): UserRecord {
   const sql = `SELECT * FROM users WHERE id = ?;`;
   const user = db.queryOne<UserRecord>(sql, [userId]);
-  expect(user, `User with ID ${userId} should exist in database`).not.toBeNull();
+  expect(user, `[DB ASSERTION FAILURE] User record with ID '${userId}' was expected to exist in table 'users', but returned NULL.`).not.toBeNull();
   return user!;
 }
 
 export function assertUserNotExists(db: DatabaseClient, userId: number): void {
   const sql = `SELECT * FROM users WHERE id = ?;`;
   const user = db.queryOne<UserRecord>(sql, [userId]);
-  expect(user, `User with ID ${userId} should NOT exist in database`).toBeNull();
+  expect(user, `[DB ASSERTION FAILURE] User record with ID '${userId}' was NOT expected to exist in table 'users', but record was found.`).toBeNull();
 }
 
 export function assertUserMatches(actual: UserRecord, expected: Partial<UserRecord>): void {
@@ -24,14 +24,14 @@ export function assertUserMatches(actual: UserRecord, expected: Partial<UserReco
 export function assertPostExists(db: DatabaseClient, postId: number): PostRecord {
   const sql = `SELECT * FROM posts WHERE id = ?;`;
   const post = db.queryOne<PostRecord>(sql, [postId]);
-  expect(post, `Post with ID ${postId} should exist in database`).not.toBeNull();
+  expect(post, `[DB ASSERTION FAILURE] Post record with ID '${postId}' was expected to exist in table 'posts', but returned NULL.`).not.toBeNull();
   return post!;
 }
 
 export function assertPostNotExists(db: DatabaseClient, postId: number): void {
   const sql = `SELECT * FROM posts WHERE id = ?;`;
   const post = db.queryOne<PostRecord>(sql, [postId]);
-  expect(post, `Post with ID ${postId} should NOT exist in database`).toBeNull();
+  expect(post, `[DB ASSERTION FAILURE] Post record with ID '${postId}' was NOT expected to exist in table 'posts', but record was found.`).toBeNull();
 }
 
 export function assertRowCount(
@@ -42,12 +42,15 @@ export function assertRowCount(
   const actualCount = countRows(db, tableName);
   expect(
     actualCount,
-    `Expected table '${tableName}' to contain ${expectedCount} rows, but found ${actualCount}`
+    `[DB ASSERTION FAILURE] Table '${tableName}' row count mismatch: expected ${expectedCount} rows, found ${actualCount}.`
   ).toBe(expectedCount);
 }
 
 export function assertQueryResult<T>(actual: T[], expectedLength: number, message?: string): void {
-  expect(actual, message || `Expected query result to contain ${expectedLength} items`).toHaveLength(expectedLength);
+  expect(
+    actual,
+    message || `[DB ASSERTION FAILURE] Query result set length mismatch: expected ${expectedLength} items, found ${actual.length}.`
+  ).toHaveLength(expectedLength);
 }
 
 export function assertRecordMatches<T extends Record<string, unknown>>(
@@ -58,7 +61,7 @@ export function assertRecordMatches<T extends Record<string, unknown>>(
     const actualValue = actual[key];
     expect(
       actualValue,
-      `Expected property '${key}' to be '${String(expectedValue)}', but found '${String(actualValue)}'`
+      `[DB ASSERTION FAILURE] Property '${key}' mismatch: expected '${String(expectedValue)}', found '${String(actualValue)}'.`
     ).toEqual(expectedValue);
   }
 }
@@ -85,6 +88,6 @@ export function assertForeignKeyExists(
   const match = fkList.find((fk) => fk.table === parentTable);
   expect(
     match,
-    `Expected table '${childTable}' to have foreign key referencing '${parentTable}'`
+    `[DB ASSERTION FAILURE] Foreign Key schema check failed: table '${childTable}' missing FK reference to '${parentTable}'.`
   ).toBeDefined();
 }
