@@ -3,7 +3,7 @@ import { createUserData } from '../../src/data/user.factory.js';
 import { UserRecord } from '../../src/models/user.model.js';
 import { assertUserNotExists, assertRowCount } from '../../src/utils/db-assertions.js';
 
-test.describe('Negative Database Testing & Constraint Validation', () => {
+test.describe('Negative Database Testing & Constraint Validation @database @negative', () => {
   test('DUPLICATE EMAIL: should reject insertion of duplicate email address', async ({ db }) => {
     const user1 = createUserData({ email: 'duplicate.test@example.com' });
     const user2 = createUserData({ email: 'duplicate.test@example.com' });
@@ -58,15 +58,9 @@ test.describe('Negative Database Testing & Constraint Validation', () => {
     expect(result.changes).toBe(0);
   });
 
-  /**
-   * SQLite Semantic Behavior Documented:
-   * SQLite uses Type Affinity rather than strict column types (unless STRICT mode tables are declared).
-   * Therefore, inserting a numeric string into an INTEGER column converts it or accepts it without failing.
-   */
   test('SQLITE SEMANTICS: demonstrates SQLite type affinity handling for integer columns', async ({ db }) => {
     const userData = createUserData({ email: 'affinity.test@example.com' });
 
-    // Passing '35' as string to INTEGER column 'age'
     const result = db.execute(
       `INSERT INTO users (first_name, last_name, email, age) VALUES (?, ?, ?, ?);`,
       [userData.first_name, userData.last_name, userData.email, '35']
@@ -75,7 +69,6 @@ test.describe('Negative Database Testing & Constraint Validation', () => {
     const insertedId = Number(result.lastInsertRowid);
     const fetchedUser = db.queryOne<UserRecord>(`SELECT * FROM users WHERE id = ?;`, [insertedId]);
 
-    // SQLite converts numeric strings to numbers for INTEGER affinity columns
     expect(fetchedUser).not.toBeNull();
     expect(fetchedUser?.age).toBe(35);
   });

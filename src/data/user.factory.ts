@@ -20,3 +20,21 @@ export function createUserData(overrides?: Partial<CreateUserData>): CreateUserD
     ...overrides,
   };
 }
+
+export function createMultipleUsers(
+  count: number,
+  baseOverrides?: Partial<CreateUserData>
+): CreateUserData[] {
+  const users: CreateUserData[] = [];
+  for (let i = 0; i < count; i++) {
+    users.push(
+      createUserData({
+        first_name: `User${i + 1}`,
+        last_name: `Test${i + 1}`,
+        age: 20 + i,
+        ...baseOverrides,
+      })
+    );
+  }
+  return users;
+}

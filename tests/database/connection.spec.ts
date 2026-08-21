@@ -3,7 +3,7 @@ import { tableExists, getTableColumns, countRows } from '../../src/utils/db-help
 import { createUserData } from '../../src/data/user.factory.js';
 import { UserRecord } from '../../src/models/user.model.js';
 
-test.describe('Database Connection & Schema Verification', () => {
+test.describe('Database Connection & Schema Verification @database @connection', () => {
   test('should establish connection successfully and verify open state', async ({ db }) => {
     expect(db.isOpen()).toBe(true);
   });

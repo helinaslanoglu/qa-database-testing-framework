@@ -8,7 +8,7 @@ import {
   assertRowCount,
 } from '../../src/utils/db-assertions.js';
 
-test.describe('Users Table CRUD Operations', () => {
+test.describe('Users Table CRUD Operations @database @crud', () => {
   test('CREATE: should insert a valid user and verify generated ID and persisted values', async ({ db }) => {
     const newUserData = createUserData({
       first_name: 'Alice',
@@ -50,12 +50,10 @@ test.describe('Users Table CRUD Operations', () => {
     );
     const userId = Number(result.lastInsertRowid);
 
-    // Read by ID
     const userById = db.queryOne<UserRecord>(`SELECT * FROM users WHERE id = ?;`, [userId]);
     expect(userById).not.toBeNull();
     expect(userById?.email).toBe(userData.email);
 
-    // Read by Email
     const userByEmail = db.queryOne<UserRecord>(`SELECT * FROM users WHERE email = ?;`, [userData.email]);
     expect(userByEmail).not.toBeNull();
     expect(userByEmail?.id).toBe(userId);
@@ -75,7 +73,6 @@ test.describe('Users Table CRUD Operations', () => {
     );
     const userId = Number(insertResult.lastInsertRowid);
 
-    // Perform Update
     const updateResult = db.execute(
       `UPDATE users SET first_name = ?, age = ?, is_active = ? WHERE id = ?;`,
       ['Charles', 23, 0, userId]
@@ -86,8 +83,8 @@ test.describe('Users Table CRUD Operations', () => {
     const updatedUser = assertUserExists(db, userId);
     assertUserMatches(updatedUser, {
       first_name: 'Charles',
-      last_name: 'Brown', // unchanged
-      email: initialUser.email, // unchanged
+      last_name: 'Brown',
+      email: initialUser.email,
       age: 23,
       is_active: 0,
     });

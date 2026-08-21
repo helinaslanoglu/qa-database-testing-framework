@@ -9,6 +9,12 @@
     "test:db:connection": "playwright test tests/database/connection.spec.ts",
     "test:db:users": "playwright test tests/database/users.spec.ts",
     "test:db:negative": "playwright test tests/database/negative.spec.ts",
+    "test:db:constraints": "playwright test --grep @constraint",
+    "test:db:transactions": "playwright test --grep @transaction",
+    "test:db:joins": "playwright test --grep @join",
+    "test:db:aggregation": "playwright test --grep @aggregation",
+    "test:db:security": "playwright test --grep @security",
+    "test:db:performance": "playwright test --grep @performance",
     "test:api-db": "playwright test tests/api-db/user-api-db.spec.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --ext .ts"

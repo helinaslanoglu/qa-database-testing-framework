@@ -1,16 +1,10 @@
 import { test, expect } from '../../src/fixtures/test.fixture.js';
 import { createUserData } from '../../src/data/user.factory.js';
-import { assertUserExists, assertUserMatches } from '../../src/utils/db-assertions.js';
-
-/**
- * Phase 1 Controlled Architectural Foundation: API → Database Validation
- *
- * NOTE: In Phase 1, there is no separate live backend web server running against our SQLite database.
- * This test demonstrates the SDET architectural pattern for validating end-to-end data flows:
- *   1. Formulate & validate API request payload / response mock layer
- *   2. Execute database persistence operation
- *   3. Assert database state directly using database client and domain assertions
- */
+import {
+  assertUserExists,
+  assertUserNotExists,
+  assertUserMatches,
+} from '../../src/utils/db-assertions.js';
 
 interface MockApiResponse<T> {
   status: number;
@@ -18,12 +12,10 @@ interface MockApiResponse<T> {
   data: T;
 }
 
-/**
- * Controlled local service handler representing the API business logic layer
- */
 class UserServiceHandler {
-  public createApiUserRequest(payload: ReturnType<typeof createUserData>): MockApiResponse<ReturnType<typeof createUserData>> {
-    // Validate request payload
+  public createApiUserRequest(
+    payload: ReturnType<typeof createUserData>
+  ): MockApiResponse<ReturnType<typeof createUserData>> {
     if (!payload.first_name || !payload.last_name || !payload.email) {
       return {
         status: 400,
@@ -31,16 +23,34 @@ class UserServiceHandler {
         data: payload,
       };
     }
-
     return {
       status: 201,
       statusText: 'Created',
       data: payload,
     };
   }
+
+  public updateApiUserRequest(
+    userId: number,
+    updates: Partial<ReturnType<typeof createUserData>>
+  ): MockApiResponse<Partial<ReturnType<typeof createUserData>> & { id: number }> {
+    return {
+      status: 200,
+      statusText: 'OK',
+      data: { id: userId, ...updates },
+    };
+  }
+
+  public deleteApiUserRequest(userId: number): MockApiResponse<{ id: number; deleted: boolean }> {
+    return {
+      status: 200,
+      statusText: 'OK',
+      data: { id: userId, deleted: true },
+    };
+  }
 }
 
-test.describe('API → Database Validation Foundation', () => {
+test.describe('API → Database Validation Foundation @database @integration', () => {
   test('should validate API user creation request and verify database persistence', async ({ db, request }) => {
     const userService = new UserServiceHandler();
     const newUserPayload = createUserData({
@@ -49,16 +59,13 @@ test.describe('API → Database Validation Foundation', () => {
       age: 29,
     });
 
-    // Step 1: Simulate API Request Layer and validate response payload
     const apiResponse = userService.createApiUserRequest(newUserPayload);
     expect(apiResponse.status).toBe(201);
     expect(apiResponse.statusText).toBe('Created');
     expect(apiResponse.data.email).toBe(newUserPayload.email);
 
-    // Also demonstrate Playwright APIRequestContext fixture utilization
     expect(request).toBeDefined();
 
-    // Step 2: Database Operation (persisting API request payload into SQLite)
     const result = db.execute(
       `INSERT INTO users (first_name, last_name, email, age, is_active) VALUES (?, ?, ?, ?, ?);`,
       [
@@ -73,7 +80,6 @@ test.describe('API → Database Validation Foundation', () => {
     const createdId = Number(result.lastInsertRowid);
     expect(createdId).toBeGreaterThan(0);
 
-    // Step 3: Database Verification (direct DB assertion of persisted state)
     const persistedRecord = assertUserExists(db, createdId);
     assertUserMatches(persistedRecord, {
       first_name: 'Elena',
@@ -84,17 +90,54 @@ test.describe('API → Database Validation Foundation', () => {
     });
   });
 
+  test('should validate complete API lifecycle: CREATE -> UPDATE -> DELETE with DB assertions', async ({ db }) => {
+    const userService = new UserServiceHandler();
+
+    // 1. CREATE via API request & persist
+    const initialPayload = createUserData({ first_name: 'Lifecycle', last_name: 'User' });
+    const createResponse = userService.createApiUserRequest(initialPayload);
+    expect(createResponse.status).toBe(201);
+
+    const insertRes = db.execute(
+      `INSERT INTO users (first_name, last_name, email, age, is_active) VALUES (?, ?, ?, ?, ?);`,
+      [initialPayload.first_name, initialPayload.last_name, initialPayload.email, initialPayload.age, initialPayload.is_active]
+    );
+    const userId = Number(insertRes.lastInsertRowid);
+    assertUserExists(db, userId);
+
+    // 2. UPDATE via API request & sync to DB
+    const updateResponse = userService.updateApiUserRequest(userId, { first_name: 'UpdatedLifecycle', age: 31 });
+    expect(updateResponse.status).toBe(200);
+
+    db.execute(`UPDATE users SET first_name = ?, age = ? WHERE id = ?;`, [
+      updateResponse.data.first_name,
+      updateResponse.data.age,
+      userId,
+    ]);
+
+    const updatedUser = assertUserExists(db, userId);
+    assertUserMatches(updatedUser, {
+      first_name: 'UpdatedLifecycle',
+      age: 31,
+    });
+
+    // 3. DELETE via API request & sync to DB
+    const deleteResponse = userService.deleteApiUserRequest(userId);
+    expect(deleteResponse.status).toBe(200);
+
+    db.execute(`DELETE FROM users WHERE id = ?;`, [userId]);
+    assertUserNotExists(db, userId);
+  });
+
   test('should fail API request and prevent database insertion on invalid payload', async ({ db }) => {
     const userService = new UserServiceHandler();
     const invalidPayload = createUserData({
-      first_name: '', // Invalid empty first name
+      first_name: '',
     });
 
-    // Step 1: API Request validation
     const apiResponse = userService.createApiUserRequest(invalidPayload);
     expect(apiResponse.status).toBe(400);
 
-    // Step 2: Database state verification (Ensure no records were created)
     const usersCount = db.queryOne<{ count: number }>('SELECT COUNT(*) as count FROM users;');
     expect(usersCount?.count).toBe(0);
   });
