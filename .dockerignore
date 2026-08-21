@@ -1,0 +1,14 @@
+node_modules/
+dist/
+test-results/
+playwright-report/
+blob-report/
+.git/
+.gitignore
+*.db
+*.sqlite
+*.sqlite3
+test-data/
+.env
+.env.*
+!.env.example

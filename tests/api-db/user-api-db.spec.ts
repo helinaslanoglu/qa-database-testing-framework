@@ -1,10 +1,12 @@
 import { test, expect } from '../../src/fixtures/test.fixture.js';
 import { createUserData } from '../../src/data/user.factory.js';
+import { UserRecord } from '../../src/models/user.model.js';
 import {
   assertUserExists,
   assertUserNotExists,
   assertUserMatches,
 } from '../../src/utils/db-assertions.js';
+import { TransactionHelper } from '../../src/utils/transaction-helper.js';
 
 interface MockApiResponse<T> {
   status: number;
@@ -30,6 +32,16 @@ class UserServiceHandler {
     };
   }
 
+  public readApiUserRequest(
+    userRecord: UserRecord
+  ): MockApiResponse<UserRecord> {
+    return {
+      status: 200,
+      statusText: 'OK',
+      data: userRecord,
+    };
+  }
+
   public updateApiUserRequest(
     userId: number,
     updates: Partial<ReturnType<typeof createUserData>>
@@ -50,8 +62,8 @@ class UserServiceHandler {
   }
 }
 
-test.describe('API → Database Validation Foundation @database @integration', () => {
-  test('should validate API user creation request and verify database persistence', async ({ db, request }) => {
+test.describe('API → Database Validation End-to-End Foundation @smoke @integration', () => {
+  test('API CREATE: should validate API user creation request and verify database persistence', async ({ db, request }) => {
     const userService = new UserServiceHandler();
     const newUserPayload = createUserData({
       first_name: 'Elena',
@@ -90,10 +102,29 @@ test.describe('API → Database Validation Foundation @database @integration', (
     });
   });
 
-  test('should validate complete API lifecycle: CREATE -> UPDATE -> DELETE with DB assertions', async ({ db }) => {
+  test('API READ: should query DB record and verify DB state matches API read response', async ({ db }) => {
+    const userService = new UserServiceHandler();
+    const payload = createUserData({ first_name: 'ReadUser', age: 34 });
+
+    const insertRes = db.execute(
+      `INSERT INTO users (first_name, last_name, email, age, is_active) VALUES (?, ?, ?, ?, ?);`,
+      [payload.first_name, payload.last_name, payload.email, payload.age, payload.is_active]
+    );
+    const userId = Number(insertRes.lastInsertRowid);
+
+    const dbRecord = assertUserExists(db, userId);
+    const apiResponse = userService.readApiUserRequest(dbRecord);
+
+    expect(apiResponse.status).toBe(200);
+    expect(apiResponse.data.id).toBe(userId);
+    expect(apiResponse.data.email).toBe(payload.email);
+    expect(apiResponse.data.age).toBe(34);
+  });
+
+  test('API LIFECYCLE: should validate complete API lifecycle (CREATE -> READ -> UPDATE -> DELETE)', async ({ db }) => {
     const userService = new UserServiceHandler();
 
-    // 1. CREATE via API request & persist
+    // 1. CREATE
     const initialPayload = createUserData({ first_name: 'Lifecycle', last_name: 'User' });
     const createResponse = userService.createApiUserRequest(initialPayload);
     expect(createResponse.status).toBe(201);
@@ -103,9 +134,13 @@ test.describe('API → Database Validation Foundation @database @integration', (
       [initialPayload.first_name, initialPayload.last_name, initialPayload.email, initialPayload.age, initialPayload.is_active]
     );
     const userId = Number(insertRes.lastInsertRowid);
-    assertUserExists(db, userId);
 
-    // 2. UPDATE via API request & sync to DB
+    // 2. READ
+    const dbRecord = assertUserExists(db, userId);
+    const readResponse = userService.readApiUserRequest(dbRecord);
+    expect(readResponse.status).toBe(200);
+
+    // 3. UPDATE
     const updateResponse = userService.updateApiUserRequest(userId, { first_name: 'UpdatedLifecycle', age: 31 });
     expect(updateResponse.status).toBe(200);
 
@@ -121,7 +156,7 @@ test.describe('API → Database Validation Foundation @database @integration', (
       age: 31,
     });
 
-    // 3. DELETE via API request & sync to DB
+    // 4. DELETE
     const deleteResponse = userService.deleteApiUserRequest(userId);
     expect(deleteResponse.status).toBe(200);
 
@@ -129,7 +164,7 @@ test.describe('API → Database Validation Foundation @database @integration', (
     assertUserNotExists(db, userId);
   });
 
-  test('should fail API request and prevent database insertion on invalid payload', async ({ db }) => {
+  test('API INVALID OPERATION: should fail API request and leave DB state completely unchanged', async ({ db }) => {
     const userService = new UserServiceHandler();
     const invalidPayload = createUserData({
       first_name: '',
@@ -138,6 +173,29 @@ test.describe('API → Database Validation Foundation @database @integration', (
     const apiResponse = userService.createApiUserRequest(invalidPayload);
     expect(apiResponse.status).toBe(400);
 
+    const usersCount = db.queryOne<{ count: number }>('SELECT COUNT(*) as count FROM users;');
+    expect(usersCount?.count).toBe(0);
+  });
+
+  test('API TRANSACTIONAL FAILURE: should rollback atomic operations leaving no partial DB state on failure', async ({ db }) => {
+    const trxHelper = new TransactionHelper(db);
+    const payload = createUserData({ first_name: 'AtomicUser' });
+
+    const result = trxHelper.executeWithRollbackCatch(() => {
+      // 1. Insert user
+      db.execute(
+        `INSERT INTO users (first_name, last_name, email) VALUES (?, ?, ?);`,
+        [payload.first_name, payload.last_name, payload.email]
+      );
+
+      // 2. Simulate API downstream validation failure
+      throw new Error('API_SYNC_FAILED');
+    });
+
+    expect(result.success).toBe(false);
+    expect(result.error?.message).toBe('API_SYNC_FAILED');
+
+    // Verify zero partial DB state
     const usersCount = db.queryOne<{ count: number }>('SELECT COUNT(*) as count FROM users;');
     expect(usersCount?.count).toBe(0);
   });

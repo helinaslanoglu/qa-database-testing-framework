@@ -1,0 +1,55 @@
+name: Database Testing Framework CI/CD Quality Pipeline
+
+on:
+  push:
+    branches: [ main, master, develop ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  database-quality-gates:
+    name: Database SDET Quality Gates
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js Environment
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Gate 1 - Install Dependencies (npm ci)
+        run: npm ci
+
+      - name: Gate 2 - TypeScript Type Check
+        run: npm run typecheck
+
+      - name: Gate 3 - ESLint Quality Audit
+        run: npm run lint
+
+      - name: Gate 4 - Database Health & Schema Validation
+        run: |
+          npm run test:db:health
+          npm run test:db:schema
+
+      - name: Gate 5 - Fast Database Smoke Tests
+        run: npm run test:db:smoke
+
+      - name: Gate 6 - Full Database Regression Suite
+        run: npm run test:db:regression
+
+      - name: Gate 7 - API -> Database Integration Tests
+        run: npm run test:api-db
+
+      - name: Gate 8 - Upload Test Reports & Artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-execution-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14

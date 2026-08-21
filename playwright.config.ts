@@ -1,4 +1,5 @@
 import { defineConfig } from '@playwright/test';
+import { config } from './src/config/env.config.js';
 
 export default defineConfig({
   testDir: './tests',
@@ -7,9 +8,9 @@ export default defineConfig({
     timeout: 5000,
   },
   fullyParallel: false,
-  workers: 1,
-  forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 2 : 0,
+  workers: config.workers,
+  forbidOnly: config.isCi,
+  retries: config.isCi ? 2 : 0,
   reporter: [
     ['list'],
     ['html', { open: 'never' }],

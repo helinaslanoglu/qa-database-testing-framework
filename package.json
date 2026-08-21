@@ -15,7 +15,12 @@
     "test:db:aggregation": "playwright test --grep @aggregation",
     "test:db:security": "playwright test --grep @security",
     "test:db:performance": "playwright test --grep @performance",
+    "test:db:health": "playwright test --grep @health",
+    "test:db:schema": "playwright test --grep @schema",
+    "test:db:smoke": "playwright test --grep @smoke",
+    "test:db:regression": "playwright test --grep-invert @smoke",
     "test:api-db": "playwright test tests/api-db/user-api-db.spec.ts",
+    "docker:test": "docker compose run --rm db-tests npm run test",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --ext .ts"
   },

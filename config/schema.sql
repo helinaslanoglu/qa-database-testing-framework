@@ -1,3 +1,11 @@
+-- DDL for schema_version metadata tracking table
+CREATE TABLE IF NOT EXISTS schema_version (
+    version TEXT PRIMARY KEY,
+    applied_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
+);
+
+INSERT OR IGNORE INTO schema_version (version) VALUES ('1.0.0');
+
 -- DDL for users table
 CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
